@@ -167,6 +167,17 @@ def robot(dy=0, arm_l=8, arm_r=8, leg_l=0, leg_r=0, lift_l=0, lift_r=0, eyes="op
     elif eyes == "x":
         for x in (lx, rx_):
             h.append(f'<path d="M{x - 5} {ey - 5} L{x + 5} {ey + 5} M{x + 5} {ey - 5} L{x - 5} {ey + 5}" stroke="{c}" stroke-width="3.6" stroke-linecap="round" filter="url(#rbGlow)"/>')
+    elif eyes == "think":   # v3 – premýšľa (pohľad hore, zdvihnuté obočie)
+        for x in (lx, rx_):
+            h.append(f'<ellipse cx="{x + 2}" cy="{ey - 3}" rx="5.5" ry="6.5" fill="{c}" filter="url(#rbGlow)"/>'
+                     f'<circle cx="{x + 4}" cy="{ey - 6}" r="1.8" fill="#FFFFFF"/>')
+        h.append(f'<path d="M{rx_ - 6} {ey - 13} Q{rx_ + 1} {ey - 17} {rx_ + 7} {ey - 13}" fill="none" stroke="{c}" stroke-width="2.4" stroke-linecap="round"/>')
+        h.append(f'<path d="M{60 + look} 57 H{68 + look}" stroke="{c}" stroke-width="2.4" stroke-linecap="round"/>')
+    elif eyes == "wow":     # v3 – prekvapenie
+        for x in (lx, rx_):
+            h.append(f'<circle cx="{x}" cy="{ey - 1}" r="7.5" fill="none" stroke="{c}" stroke-width="3.4" filter="url(#rbGlow)"/>'
+                     f'<circle cx="{x}" cy="{ey - 1}" r="2.6" fill="{c}"/>')
+        h.append(f'<ellipse cx="{64 + look}" cy="57.5" rx="3.2" ry="2.6" fill="{c}"/>')
     h.append("</g>")
     parts.append("".join(h))
     body = "".join(parts)
@@ -206,6 +217,12 @@ ROBOT_ANIMS = {
         (dict(dy=-6, arm_l=25, arm_r=170, eyes="happy", head_dy=-1), 20),
         (dict(dy=-8, arm_l=40, arm_r=140, eyes="happy", head_dy=-1, lift_l=2, lift_r=2), 18),
         (dict(dy=-4, arm_l=20, arm_r=165, eyes="happy"), 21),
+    ],
+    "think": [  # v3 – čakanie pri nápovede / premýšľanie
+        (dict(dy=0, arm_l=8, arm_r=118, eyes="think", look=2), 24),
+        (dict(dy=-1, arm_l=10, arm_r=122, eyes="think", look=3, head_dy=-0.5, tilt=-2), 23),
+        (dict(dy=-1, arm_l=10, arm_r=122, eyes="blink", look=3, head_dy=-0.5, tilt=-2), 23),
+        (dict(dy=0, arm_l=8, arm_r=118, eyes="think", look=2), 24),
     ],
     "hurt": [
         (dict(dy=0, tilt=-7, arm_l=40, arm_r=40, eyes="x", tint=PAL["red"], lift_r=3), 24),
@@ -860,8 +877,8 @@ def gen_backgrounds():
         emit(f"backgrounds/bg_level_{name}.png", W_, H_, body, defs)
 
     # Hlavná základňa (menu) – stav poškodená / opravená (ADD 2.3)
-    for state in ("damaged", "repaired"):
-        lit = state == "repaired"
+    for state, lvl in (("damaged", 0.0), ("partial", 0.5), ("repaired", 1.0)):  # v3: + medzistav
+        lit = lvl >= 1.0
         rnd = random.Random(42)
         defs = (lin("sky", [(0, "#081430", 1), (0.65, "#132E5C", 1), (1, "#1D3F73", 1)]) + blur("nb", 60) + glow("gl", 6)
                 + bg_planet_def("#E07A3A") + bg_planet_def("#6E5AD8") + lin("dm", [(0, "#5FB8FF", 0.55), (1, "#1C2F4D", 0.95)])
@@ -875,26 +892,29 @@ def gen_backgrounds():
             h = rnd.uniform(60, 180)
             body += f'<rect x="{x:.0f}" y="{520 - h:.0f}" width="{rnd.uniform(28, 46):.0f}" height="{h + 40:.0f}" rx="4" fill="#132A4A" opacity="0.85"/>'
             for j in range(int(h // 30)):
-                on = rnd.random() < (0.7 if lit else 0.18)
+                on = rnd.random() < 0.18 + 0.52 * lvl
                 body += f'<rect x="{x + 8:.0f}" y="{520 - h + 12 + j * 28:.0f}" width="10" height="8" fill="{PAL["cyan"] if on else "#1F3556"}" opacity="0.9"/>'
         body += hills(rnd, 540, 14, "#1A3358")
-        body += prop("tower", 210, 560, 1.0, rnd, lit) + prop("tower", 1080, 560, 1.25, rnd, lit)
-        body += prop("dome", 420, 556, 0.9, rnd, lit) + prop("dome", 880, 556, 1.1, rnd, lit)
+        half = lvl >= 0.5  # medzistav: rozsvieti sa ľavá polovica základne
+        body += prop("tower", 210, 560, 1.0, rnd, half) + prop("tower", 1080, 560, 1.25, rnd, lit)
+        body += prop("dome", 420, 556, 0.9, rnd, half) + prop("dome", 880, 556, 1.1, rnd, lit)
         body += prop("pylon", 1210, 570, 0.8, rnd, lit) + prop("radar", 60, 570, 0.9, rnd)
         # platforma s cestičkou
         body += f'<path d="M0 600 Q640 560 1280 600 V720 H0 Z" fill="url(#plat)" stroke="#5FB8FF" stroke-width="3" stroke-opacity="0.6"/>'
         for k in range(9):
             x = 160 + k * 120
-            col = PAL["yellow"] if (lit or k % 3 == 0) else "#3A4A5E"
-            body += f'<rect x="{x}" y="{640 + abs(k - 4) * 4}" width="70" height="16" rx="6" fill="{col}" opacity="{0.9 if lit else 0.6}"' + (' filter="url(#gl)"' if lit else "") + "/>"
+            on = lit or k % 3 == 0 or (half and k < 5)
+            col = PAL["yellow"] if on else "#3A4A5E"
+            body += f'<rect x="{x}" y="{640 + abs(k - 4) * 4}" width="70" height="16" rx="6" fill="{col}" opacity="{0.9 if (lit or (half and on)) else 0.6}"' + (' filter="url(#gl)"' if (lit or (half and on)) else "") + "/>"
         # podstavec s kryštálom
         body += (f'<ellipse cx="640" cy="626" rx="70" ry="16" fill="#2B4A75" stroke="#5FB8FF" stroke-width="3"/>'
-                 f'<path d="M640 540 L664 580 L640 620 L616 580 Z" fill="{PAL["cyan"] if lit else "#3B5A80"}" stroke="#0B2A55" stroke-width="3"'
-                 + (' filter="url(#gl)"' if lit else "") + "/>")
-        if not lit:  # poškodenie – iskry a výstražné svetlá
-            for x, y in ((200, 380), (1090, 330), (440, 520), (900, 500)):
+                 f'<path d="M640 540 L664 580 L640 620 L616 580 Z" fill="{PAL["cyan"] if lit else ("#2FA6B0" if half else "#3B5A80")}" stroke="#0B2A55" stroke-width="3"'
+                 + (' filter="url(#gl)"' if half else "") + "/>")
+        if not lit:  # poškodenie – iskry a výstražné svetlá (v medzistave už len vpravo)
+            sparks = ((200, 380), (1090, 330), (440, 520), (900, 500))
+            for x, y in (sparks if not half else sparks[1::2]):
                 body += f'<path d="{star_path(x, y, 14, 3, 4)}" fill="{PAL["orange"]}" filter="url(#gl)"/>'
-            body += f'<rect width="{W_}" height="{H_}" fill="#000814" opacity="0.25"/>'
+            body += f'<rect width="{W_}" height="{H_}" fill="#000814" opacity="{0.25 - 0.13 * lvl * 2 if not half else 0.1:.2f}"/>'
         body += f'<rect width="{W_}" height="{H_}" fill="url(#vig)"/>'
         emit(f"backgrounds/bg_base_{state}.png", W_, H_, body, defs)
 
@@ -1026,6 +1046,508 @@ def gen_mockups():
     emit("reference/mockup_levels.png", 1280, 720, b)
 
 
+# ====================================================================== v3 – DOPLNKOVÉ ASSETY (ADD 3.0)
+# Paleta režimu „Vysoký kontrast“ (prepínač v Nastaveniach, Game.gd → high_contrast)
+PAL_HC = {
+    "bg": "#000000",
+    "panel": "#0A0A0A",
+    "line": "#FFFFFF",
+    "focus": "#FFE14D",     # zvýraznenie / fokus
+    "correct": "#3DFF8B",
+    "wrong": "#FF5C5C",
+}
+
+
+def robot_face(eyes, ring):
+    """Okrúhly odznak s hlavou robota (HUD „Stav robota“, spätná väzba)."""
+    defs = ROBOT_DEFS + lin("fcBg", [(0, "#1B3B6B", 1), (1, PAL["bg_deep"], 1)]) + \
+        '<clipPath id="fcClip"><circle cx="64" cy="64" r="56"/></clipPath>'
+    tint = {"sad": PAL["orange"], "x": PAL["red"]}.get(eyes)
+    head = f'<g transform="translate(64,70) scale(1.5) translate(-64,-55)">{robot(eyes=eyes, tint=tint)}</g>'
+    body = (f'<circle cx="64" cy="64" r="58" fill="url(#fcBg)"/>'
+            f'<g clip-path="url(#fcClip)">{head}</g>'
+            f'<circle cx="64" cy="64" r="58" fill="none" stroke="{ring}" stroke-width="6"/>')
+    return body, defs
+
+
+def gen_v3_robot():
+    for name, eyes, ring in (("neutral", "open", PAL["cyan"]), ("happy", "happy", PAL["green"]),
+                             ("sad", "sad", PAL["orange"]), ("hurt", "x", PAL["red"]),
+                             ("think", "think", PAL["yellow"]), ("wow", "wow", PAL["purple"])):
+        b, d = robot_face(eyes, ring)
+        emit(f"sprites/robot/faces/robot_face_{name}.png", 128, 128, b, d)
+    emit("sprites/robot/robot_success_large.png", 512, 512,
+         f'<g transform="scale(4)">{shadow(rx=20, op=0.3)}{robot(dy=-6, arm_l=25, arm_r=170, eyes="happy", head_dy=-1)}</g>', ROBOT_DEFS)
+
+
+def toggle(on, hc=False):
+    if hc:
+        track, knob_x = ("#000000", 94 if on else 34)
+        stroke = PAL_HC["focus"] if on else PAL_HC["line"]
+        body = (f'<rect x="4" y="6" width="120" height="52" rx="26" fill="{track}" stroke="{stroke}" stroke-width="5"/>'
+                f'<circle cx="{knob_x}" cy="32" r="18" fill="{stroke}"/>')
+        return body, ""
+    c = PAL["green"] if on else "#4A586A"
+    knob_x = 94 if on else 34
+    defs = lin("tg", [(0, shade(c, 0.3), 1), (1, shade(c, -0.25), 1)]) + rad("kn", [(0, "#FFFFFF", 1), (1, "#C9D8EA", 1)], cx=0.4, cy=0.35)
+    body = (f'<rect x="4" y="10" width="120" height="50" rx="25" fill="#000814" opacity="0.35"/>'
+            f'<rect x="4" y="6" width="120" height="50" rx="25" fill="url(#tg)" stroke="{OUT}" stroke-width="3"/>'
+            f'<rect x="18" y="12" width="92" height="10" rx="5" fill="#FFFFFF" opacity="0.25"/>'
+            + (f'<path d="M24 31 L32 39 L46 23" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>' if on else
+               f'<path d="M82 24 L96 38 M96 24 L82 38" stroke="#9DB4CF" stroke-width="4.5" stroke-linecap="round"/>')
+            + f'<circle cx="{knob_x}" cy="31" r="20" fill="url(#kn)" stroke="{OUT}" stroke-width="3"/>')
+    return body, defs
+
+
+def ribbon(w, h, col):
+    """Stuha/banner na nadpis výsledkovej obrazovky (9-slice v strede)."""
+    d1, d2 = shade(col, -0.35), shade(col, -0.6)
+    defs = lin("rb", [(0, shade(col, 0.35), 1), (0.5, col, 1), (1, shade(col, -0.2), 1)])
+    t, b = 20, h - 34
+    body = (f'<path d="M4 {t + 22} H70 V{b + 22} H4 L26 {(t + b) / 2 + 22} Z" fill="{d1}" stroke="{OUT}" stroke-width="3" stroke-linejoin="round"/>'
+            f'<path d="M{w - 4} {t + 22} H{w - 70} V{b + 22} H{w - 4} L{w - 26} {(t + b) / 2 + 22} Z" fill="{d1}" stroke="{OUT}" stroke-width="3" stroke-linejoin="round"/>'
+            f'<path d="M50 {b} L70 {b + 22} V{b} Z M{w - 50} {b} L{w - 70} {b + 22} V{b} Z" fill="{d2}"/>'
+            f'<rect x="50" y="{t}" width="{w - 100}" height="{b - t}" rx="10" fill="url(#rb)" stroke="{OUT}" stroke-width="3"/>'
+            f'<rect x="66" y="{t + 8}" width="{w - 132}" height="{(b - t) * 0.2:.0f}" rx="6" fill="#FFFFFF" opacity="0.3"/>')
+    return body, defs
+
+
+def result_stars(n):
+    defs = (rad("rsY", [(0, "#FFF6C2", 1), (0.6, PAL["yellow"], 1), (1, "#E09A12", 1)], cx=0.4, cy=0.35, r=0.7)
+            + glow("rsG", 4, PAL["yellow"]))
+    body = ""
+    for i, (cx, cy, r) in enumerate(((84, 92, 56), (192, 70, 66), (300, 92, 56))):
+        if i < n:
+            body += (f'<path d="{star_path(cx + 2, cy + 5, r, r * 0.43)}" fill="#000814" opacity="0.3"/>'
+                     f'<path d="{star_path(cx, cy, r, r * 0.43)}" fill="url(#rsY)" stroke="#8A5A00" stroke-width="4" stroke-linejoin="round" filter="url(#rsG)"/>'
+                     f'<path d="{star_path(cx, cy, r * 0.6, r * 0.26)}" fill="#FFFFFF" opacity="0.25"/>')
+        else:
+            body += f'<path d="{star_path(cx, cy, r, r * 0.43)}" fill="#1A2638" stroke="#4E6380" stroke-width="5" stroke-linejoin="round"/>'
+    return body, defs
+
+
+CURSOR_ARROW = "M8 4 L8 50 L20 39 L29 58 L38 54 L29 35 L45 35 Z"
+CURSOR_HAND = ("M22 30 V10 Q22 4 28 4 Q34 4 34 10 V26 Q34 22 39 22 Q44 22 44 27 V29 Q45 25 50 25 Q55 25 55 30 V33 "
+               "Q56 29 60 30 Q64 31 63 36 V46 Q63 60 50 60 H32 Q24 60 19 52 L8 36 Q5 31 10 29 Q15 27 19 32 Z")
+
+
+def gen_v3_ui():
+    # Prepínače (Nastavenia: zvuk, hudba, obmedziť animácie, vysoký kontrast)
+    for on in (True, False):
+        b, d = toggle(on)
+        emit(f"ui/settings/toggle_{'on' if on else 'off'}.png", 128, 64, b, d)
+        b, d = toggle(on, hc=True)
+        emit(f"ui/settings/toggle_hc_{'on' if on else 'off'}.png", 128, 64, b, d)
+    # Riadok nastavenia (9-slice 24)
+    emit("ui/settings/settings_row.png", 256, 64,
+         '<rect x="2" y="2" width="252" height="60" rx="14" fill="#0D2240" fill-opacity="0.9" stroke="#3B5A80" stroke-width="2"/>')
+    # Pásy spätnej väzby (9-slice 24) – nahrádzajú obdĺžnik v _draw_feedback
+    for name, col in (("correct", PAL["green"]), ("wrong", PAL["red"]), ("hint", PAL["orange"])):
+        emit(f"ui/panels/feedback_{name}.png", 256, 72,
+             f'<rect x="3" y="8" width="250" height="60" rx="18" fill="#000814" opacity="0.35"/>'
+             f'<rect x="3" y="3" width="250" height="60" rx="18" fill="url(#fb)" stroke="{shade(col, -0.6)}" stroke-width="3"/>'
+             '<rect x="20" y="9" width="216" height="12" rx="6" fill="#FFFFFF" opacity="0.3"/>',
+             lin("fb", [(0, shade(col, 0.3), 1), (1, shade(col, -0.2), 1)]))
+    # Výsledková obrazovka
+    for n in range(4):
+        b, d = result_stars(n)
+        emit(f"ui/results/result_stars_{n}.png", 384, 160, b, d)
+    b, d = ribbon(640, 150, PAL["panel"])
+    emit("ui/results/ribbon_banner.png", 640, 150, b, d)
+    b, d = ribbon(640, 150, PAL["green"])
+    emit("ui/results/ribbon_banner_green.png", 640, 150, b, d)
+    emit("ui/results/score_plate.png", 320, 96,
+         f'<rect x="4" y="4" width="312" height="88" rx="44" fill="#0A1628" stroke="{PAL["yellow"]}" stroke-width="4"/>'
+         '<rect x="24" y="12" width="272" height="14" rx="7" fill="#FFFFFF" opacity="0.08"/>')
+    # Kurzory (Input.set_custom_mouse_cursor, hotspot ľavý horný roh / špička prsta)
+    for name, path, fill in (("arrow", CURSOR_ARROW, "#FFFFFF"), ("hand", CURSOR_HAND, "#FFFFFF")):
+        emit(f"ui/cursor/cursor_{name}.png", 64, 64,
+             f'<path d="{path}" fill="#000814" opacity="0.35" transform="translate(2,3)"/>'
+             f'<path d="{path}" fill="{fill}" stroke="{OUT}" stroke-width="3.5" stroke-linejoin="round"/>'
+             + (f'<path d="M12 12 L12 38" stroke="{PAL["cyan"]}" stroke-width="3" stroke-linecap="round" opacity="0.8"/>' if name == "arrow" else
+                f'<path d="M28 8 V26" stroke="{PAL["cyan"]}" stroke-width="3" stroke-linecap="round" opacity="0.8"/>'))
+    # Vysoký kontrast – tlačidlá a panel (9-slice rovnaký ako bežné)
+    for st in ("normal", "hover", "pressed", "disabled"):
+        line = {"normal": PAL_HC["line"], "hover": PAL_HC["focus"], "pressed": PAL_HC["focus"], "disabled": "#6E6E6E"}[st]
+        fill = "#1E1E1E" if st == "pressed" else PAL_HC["bg"]
+        emit(f"ui/buttons/button_hc_{st}.png", 192, 64,
+             f'<rect x="3" y="3" width="186" height="54" rx="14" fill="{fill}" stroke="{line}" stroke-width="5"/>')
+    emit("ui/panels/panel_hc.png", 128, 128,
+         f'<rect x="3" y="3" width="122" height="122" rx="16" fill="{PAL_HC["panel"]}" stroke="{PAL_HC["line"]}" stroke-width="4"/>')
+    # Výrazné číslo na osi (HC) a fokus pre klávesnicu / prístupnosť
+    emit("ui/numberline/focus_ring.png", 128, 128,
+         f'<rect x="6" y="6" width="116" height="116" rx="22" fill="none" stroke="{PAL_HC["focus"]}" stroke-width="6" stroke-dasharray="14 8"/>')
+
+
+def gen_v3_effects():
+    n, s = 6, 128
+    # Konfety – dokončenie planéty
+    rnd = random.Random(11)
+    cols = [PAL["green"], PAL["cyan"], PAL["yellow"], PAL["orange"], PAL["purple"], PAL["red"], "#FFFFFF"]
+    bits = [(rnd.uniform(-math.pi * 0.95, -math.pi * 0.05), rnd.uniform(0.55, 1.0), rnd.choice(cols), rnd.uniform(0, 180), rnd.random() < 0.5)
+            for _ in range(22)]
+    body = ""
+    for i in range(n):
+        t = (i + 1) / n
+        g = f'<g transform="translate({i * s},0)" opacity="{1 if t < 0.75 else (1 - t) / 0.25 + 0.15:.2f}">'
+        for a, sp, col, rot, rect in bits:
+            r = 58 * sp * min(1, t * 1.4)
+            x, y = 64 + r * math.cos(a), 74 + r * math.sin(a) + 40 * t * t
+            ang = rot + i * 55
+            if rect:
+                g += f'<rect x="{x - 4:.1f}" y="{y - 2.5:.1f}" width="8" height="5" rx="1" fill="{col}" transform="rotate({ang:.0f} {x:.1f} {y:.1f})"/>'
+            else:
+                g += f'<circle cx="{x:.1f}" cy="{y:.1f}" r="3" fill="{col}"/>'
+        body += g + "</g>"
+    emit("effects/fx_confetti_sheet.png", s * n, s, body)
+    st = ""
+    for a, sp, col, rot, rect in bits:
+        r = 50 * sp
+        x, y = 64 + r * math.cos(a), 80 + r * math.sin(a)
+        st += (f'<rect x="{x - 6:.1f}" y="{y - 3.5:.1f}" width="12" height="7" rx="1.5" fill="{col}" transform="rotate({rot:.0f} {x:.1f} {y:.1f})"/>'
+               if rect else f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4.5" fill="{col}"/>')
+    emit("effects/fx_confetti.png", s, s, st)
+    # Pulz nápovedy – oranžové kruhy okolo tlačidla / cieľa
+    defs = glow("hpG", 3)
+    body = ""
+    for i in range(n):
+        t = i / n
+        g = f'<g transform="translate({i * s},0)">'
+        for k in range(2):
+            tt = (t + k * 0.5) % 1
+            g += f'<circle cx="64" cy="64" r="{20 + 38 * tt:.1f}" fill="none" stroke="{PAL["orange"]}" stroke-width="{6 * (1 - tt) + 1:.1f}" opacity="{1 - tt:.2f}" filter="url(#hpG)"/>'
+        body += g + "</g>"
+    emit("effects/fx_hint_pulse_sheet.png", s * n, s, body, defs)
+    # Štít / blok – prekážka zastavila robota
+    defs = rad("shR", [(0, "#FFFFFF", 0), (0.6, PAL["red"], 0.15), (1, PAL["red"], 0.7)]) + glow("shG", 3)
+    body = ""
+    for i in range(n):
+        t = (i + 1) / n
+        a = 1 if t < 0.5 else (1 - t) * 2
+        g = (f'<g transform="translate({i * s},0)" opacity="{a:.2f}">'
+             f'<path d="M64 {14 + 6 * (1 - t):.1f} L104 30 V62 Q104 96 64 114 Q24 96 24 62 V30 Z" fill="url(#shR)" stroke="{PAL["red"]}" stroke-width="{5 - 2 * t:.1f}" stroke-linejoin="round" filter="url(#shG)"/>'
+             f'<path d="M48 48 L80 80 M80 48 L48 80" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" opacity="{1 - t * 0.6:.2f}"/></g>')
+        body += g
+    emit("effects/fx_block_sheet.png", s * n, s, body, defs)
+
+
+# ------------------------------------------------------------- v3 kompozície (po vyrenderovaní dielov)
+def nine_pos(path, x, y, w, h, m, tw, th):
+    return nine(path, x, y, w, h, m, tw, th)
+
+
+def help_card(step, title, art, path):
+    """Ilustrovaná karta pre obrazovku Ako hrať (400×240)."""
+    b = nine("ui/panels/panel.png", 0, 0, 400, 240, 24, 128, 128)
+    b += f'<circle cx="38" cy="38" r="22" fill="{PAL["cyan"]}" stroke="{OUT}" stroke-width="3"/>' + txt(38, 47, str(step), 24, PAL["bg"], "middle", 800)
+    b += txt(72, 46, title, 22, "#FFFFFF")
+    b += art
+    emit(path, 400, 240, b)
+
+
+def mini_axis(y, x0=40, x1=360, lo=-3, hi=3, labels=True):
+    out = f'<rect x="{x0}" y="{y - 3}" width="{x1 - x0}" height="6" rx="3" fill="#FFFFFF"/>'
+    for v in range(lo, hi + 1):
+        x = x0 + 14 + (v - lo) / (hi - lo) * (x1 - x0 - 28)
+        out += f'<rect x="{x - 2}" y="{y - 12}" width="4" height="24" rx="2" fill="{PAL["yellow"] if v == 0 else "#FFFFFF"}"/>'
+        if labels:
+            out += txt(x, y + 36, str(v).replace("-", "−"), 18, "#FFFFFF", "middle", 600)
+    return out
+
+
+def axis_x(v, x0=40, x1=360, lo=-3, hi=3):
+    return x0 + 14 + (v - lo) / (hi - lo) * (x1 - x0 - 28)
+
+
+def gen_v3_compositions():
+    # --- karty návodu (obrazovka AKO HRAŤ)
+    art = (nine("ui/panels/panel_header.png", 70, 72, 260, 84, 30, 256, 128)
+           + txt(200, 96, "VYRIEŠ PRÍKLAD", 13, PAL["cyan"], "middle") + txt(200, 140, "−1 + 3 = ?", 34, "#FFFFFF", "middle")
+           + mini_axis(188, lo=-3, hi=3, labels=False)
+           + img("ui/numberline/marker_start.png", axis_x(-1) - 16, 172, 32, 32))
+    help_card(1, "Prečítaj príklad a štart", art, "ui/help/help_step_1.png")
+    art = (mini_axis(150)
+           + img("sprites/robot/frames/robot_idle_01.png", axis_x(0) - 40, 70, 80, 80)
+           + img("ui/numberline/move_arrow.png", axis_x(0) + 30, 104, 110, 28)
+           + f'<g transform="translate({axis_x(0) - 30},104) scale(-1,1)">' + img("ui/numberline/move_arrow.png", 0, 0, 110, 28) + "</g>"
+           + txt(axis_x(2.3), 96, "+  doprava", 18, PAL["green"], "middle") + txt(axis_x(-2.3), 96, "−  doľava", 18, PAL["orange"], "middle"))
+    help_card(2, "Smer pohybu", art, "ui/help/help_step_2.png")
+    art = ""
+    for i, v in enumerate(("1", "2", "3", "4")):
+        col = "green" if v == "2" else "blue"
+        art += img(f"ui/buttons/button_square_{col}_normal.png", 40 + i * 84, 92, 72, 72) + txt(76 + i * 84, 140, v, 30, "#FFFFFF", "middle")
+    art += img("ui/cursor/cursor_hand.png", 150, 140, 56, 56)
+    art += txt(200, 222, "klikni alebo ťukni na odpoveď", 16, "#C9D8EA", "middle", 500)
+    help_card(3, "Vyber správnu odpoveď", art, "ui/help/help_step_3.png")
+    art = (img("sprites/obstacles/obstacle_minus.png", 40, 80, 110, 110)
+           + img("sprites/robot/faces/robot_face_hurt.png", 160, 92, 84, 84)
+           + img("sprites/items/item_heart.png", 262, 86, 40, 40) + img("sprites/items/item_heart.png", 304, 86, 40, 40)
+           + img("ui/hud/heart_empty.png", 346, 86, 40, 40)
+           + txt(324, 160, "−1 život", 22, PAL["red"], "middle") + txt(200, 222, "skús to znova – úloha ostáva", 16, "#C9D8EA", "middle", 500))
+    help_card(4, "Chyba = prekážka", art, "ui/help/help_step_4.png")
+
+    # --- splash / načítanie
+    b = img("backgrounds/bg_base_damaged.png", 0, 0, 1280, 720)
+    b += '<rect width="1280" height="720" fill="#000814" opacity="0.35"/>'
+    b += img("ui/logo/logo_full.png", 190, 120, 900, 300)
+    b += img("sprites/robot/robot_idle_large.png", 560, 400, 160, 160)
+    b += nine("ui/hud/bar_frame.png", 440, 590, 400, 30, 14, 256, 32) + nine("ui/hud/bar_fill_cyan.png", 446, 594, 240, 22, 11, 64, 24)
+    b += txt(640, 660, "Načítava sa misia…", 22, "#C9D8EA", "middle", 600)
+    emit("backgrounds/splash_screen.png", 1280, 720, b)
+
+    # --- mockup NASTAVENIA
+    b = img("backgrounds/bg_base_repaired.png", 0, 0, 1280, 720) + '<rect width="1280" height="720" fill="#000814" opacity="0.45"/>'
+    b += txt(640, 78, "NASTAVENIA", 44, "#FFFFFF", "middle", 800) + txt(640, 112, "Uprav si spôsob zobrazovania hry", 20, PAL["cyan"], "middle", 500)
+    b += nine("ui/panels/panel_header.png", 240, 140, 800, 470, 44, 256, 128) + txt(268, 170, "PREFERENCIE HRÁČA", 18, PAL["cyan"])
+    rows = (("sound_on", "Zvukové efekty", True), ("music", "Hudba na pozadí", True), ("play", "Obmedziť animácie", False), ("star", "Vysoký kontrast", False))
+    for i, (ic, lab, on) in enumerate(rows):
+        y = 212 + i * 78
+        b += nine("ui/settings/settings_row.png", 272, y, 736, 64, 24, 256, 64)
+        b += img(f"ui/icons/icon_{ic}_cyan.png", 292, y + 12, 40, 40) + txt(350, y + 41, lab, 24, "#FFFFFF", "start", 600)
+        b += img(f"ui/settings/toggle_{'on' if on else 'off'}.png", 868, y + 6, 104, 52)
+    b += img("ui/buttons/button_red_normal.png", 470, 532, 340, 60) + img("ui/icons/icon_retry.png", 492, 544, 34, 34) + txt(652, 570, "VYMAZAŤ POSTUP", 20, "#FFFFFF", "middle")
+    b += img("ui/buttons/button_dark_normal.png", 40, 630, 230, 60) + img("ui/icons/icon_back.png", 58, 644, 32, 32) + txt(168, 668, "SPÄŤ DO MENU", 18, "#FFFFFF", "middle")
+    emit("reference/mockup_settings.png", 1280, 720, b)
+
+    # --- mockup AKO HRAŤ
+    b = img("backgrounds/bg_level_06_porovnanie.png", 0, 0, 1280, 720) + '<rect width="1280" height="720" fill="#000814" opacity="0.35"/>'
+    b += txt(640, 70, "AKO HRAŤ", 44, "#FFFFFF", "middle", 800) + txt(640, 104, "Jednoduché pravidlá matematickej výpravy", 20, PAL["cyan"], "middle", 500)
+    for i in range(4):
+        x, y = 210 + (i % 2) * 450, 130 + (i // 2) * 250
+        b += img(f"ui/help/help_step_{i + 1}.png", x, y, 410, 246)
+    b += img("ui/buttons/button_dark_normal.png", 40, 640, 230, 60) + img("ui/icons/icon_back.png", 58, 654, 32, 32) + txt(168, 678, "SPÄŤ DO MENU", 18, "#FFFFFF", "middle")
+    b += img("sprites/robot/robot_portrait.png", 1090, 520, 180, 180)
+    emit("reference/mockup_help.png", 1280, 720, b)
+
+    # --- mockup VÝSLEDKY (Planéta opravená)
+    b = img("backgrounds/bg_level_01_plus.png", 0, 0, 1280, 720) + '<rect width="1280" height="720" fill="#000814" opacity="0.3"/>'
+    b += img("effects/fx_confetti.png", 120, 40, 360, 360) + img("effects/fx_confetti.png", 800, 40, 360, 360)
+    b += img("ui/results/ribbon_banner_green.png", 320, 30, 640, 150) + txt(640, 112, "PLANÉTA OPRAVENÁ!", 40, "#FFFFFF", "middle", 800)
+    b += img("ui/results/result_stars_3.png", 448, 170, 384, 160)
+    b += img("sprites/robot/robot_success_large.png", 520, 300, 240, 240)
+    b += img("ui/results/score_plate.png", 480, 532, 320, 80) + img("sprites/items/item_star.png", 504, 547, 50, 50) + txt(660, 584, "SKÓRE 620", 28, PAL["yellow"], "middle", 800)
+    b += img("ui/buttons/button_blue_normal.png", 40, 630, 240, 60) + img("ui/icons/icon_map.png", 58, 644, 32, 32) + txt(172, 668, "VÝBER ÚROVNÍ", 18, "#FFFFFF", "middle")
+    b += img("ui/buttons/button_green_normal.png", 500, 630, 280, 64) + img("ui/icons/icon_play.png", 522, 646, 32, 32) + txt(652, 672, "ĎALŠIA PLANÉTA", 20, "#FFFFFF", "middle")
+    b += img("ui/buttons/button_dark_normal.png", 1000, 630, 240, 60) + img("ui/icons/icon_home.png", 1018, 644, 32, 32) + txt(1132, 668, "HLAVNÉ MENU", 18, "#FFFFFF", "middle")
+    emit("reference/mockup_complete.png", 1280, 720, b)
+
+    # --- mockup herná obrazovka v režime Vysoký kontrast
+    b = f'<rect width="1280" height="720" fill="{PAL_HC["bg"]}"/>'
+    b += nine("ui/panels/panel_hc.png", 24, 16, 1232, 72, 24, 128, 128)
+    b += txt(60, 62, "♥ ♥ ♥", 30, PAL_HC["wrong"]) + txt(220, 62, "★ 320", 28, PAL_HC["focus"])
+    b += txt(640, 50, "PLANÉTA PLUS • KLADNÉ ČÍSLA", 22, "#FFFFFF", "middle") + txt(640, 76, "ÚLOHA 3 / 5", 16, PAL_HC["focus"], "middle")
+    b += nine("ui/panels/panel_hc.png", 440, 120, 400, 110, 24, 128, 128) + txt(640, 196, "2 + 4 = ?", 50, "#FFFFFF", "middle")
+    ax0, ax1, ay = 110, 1170, 470
+    b += f'<rect x="{ax0}" y="{ay - 5}" width="{ax1 - ax0}" height="10" fill="#FFFFFF"/>'
+    for nn in range(-10, 11):
+        x = ax0 + 20 + (nn + 10) / 20 * (ax1 - ax0 - 40)
+        b += f'<rect x="{x - 3}" y="{ay - 22}" width="6" height="44" fill="{PAL_HC["focus"] if nn == 0 else "#FFFFFF"}"/>'
+        if nn % 2 == 0:
+            b += txt(x, ay + 58, str(nn).replace("-", "−"), 26, "#FFFFFF", "middle", 800)
+    gx = ax0 + 20 + 16 / 20 * (ax1 - ax0 - 40)
+    b += img("ui/numberline/focus_ring.png", gx - 40, ay - 40, 80, 80)
+    b += img("sprites/robot/frames/robot_idle_01.png", ax0 + 20 + 12 / 20 * (ax1 - ax0 - 40) - 64, ay - 132, 128, 128)
+    for i, v in enumerate(("5", "6", "7", "8")):
+        b += img("ui/buttons/button_hc_hover.png" if v == "6" else "ui/buttons/button_hc_normal.png", 400 + i * 125, 590, 110, 80) + txt(455 + i * 125, 645, v, 40, "#FFFFFF", "middle", 800)
+    b += txt(1240, 700, "Režim: VYSOKÝ KONTRAST", 16, PAL_HC["focus"], "end", 600)
+    emit("reference/mockup_game_high_contrast.png", 1280, 720, b)
+
+
+def gen_moodboard():
+    W, H = 1920, 1080
+    def head(x, y, s):
+        return txt(x, y, s, 22, PAL["cyan"], "start", 800)
+    b = f'<rect width="{W}" height="{H}" fill="{PAL["bg_deep"]}"/>' + img("backgrounds/layer_stars_parallax.png", 0, 0, W, H, 'opacity="0.8"')
+    b += txt(40, 70, "MOOD BOARD", 46, "#FFFFFF", "start", 800) + txt(420, 70, "Robotická číselná misia  ·  Tím č. 7  ·  ADD 3.0", 24, "#9FB4CC", "start", 500)
+    # A – referencia
+    b += head(40, 128, "REFERENCIA – CIEĽOVÝ POCIT")
+    b += nine("ui/panels/panel.png", 30, 142, 780, 528, 24, 128, 128) + img("reference/Robot_mission_reference.png", 40, 152, 760, 507)
+    # A – prostredie
+    b += head(40, 712, "PROSTREDIE A SVETLO")
+    for i, (f, lab) in enumerate((("bg_base_damaged", "základňa pred"), ("bg_base_repaired", "základňa po"), ("bg_level_02_minus", "ľadová planéta"))):
+        x = 40 + i * 260
+        b += img(f"backgrounds/{f}.png", x, 728, 240, 135) + txt(x, 888, lab, 18, "#C9D8EA", "start", 500)
+    b += txt(40, 940, "Tmavá vesmírna obloha, farebné hmloviny a teplé svetlá okien.", 20, "#FFFFFF", "start", 500)
+    b += txt(40, 970, "Svetlo = pokrok: čím viac správnych odpovedí, tým viac svieti základňa.", 20, "#FFFFFF", "start", 500)
+    b += txt(40, 1000, "Stred obrazovky ostáva pokojný – patrí číselnej osi.", 20, "#FFFFFF", "start", 500)
+    # B – paleta
+    X = 860
+    b += head(X, 128, "PALETA")
+    sw = (("bg", "Pozadie"), ("panel", "Panel"), ("cyan", "Aktívne"), ("green", "Správne"), ("red", "Chyba"),
+          ("orange", "Nápoveda"), ("yellow", "Hviezdy"), ("purple", "Bonus"), ("white", "Text"))
+    for i, (k, lab) in enumerate(sw):
+        x = X + i * 115
+        b += f'<rect x="{x}" y="142" width="100" height="100" rx="18" fill="{PAL[k]}" stroke="#3B5A80" stroke-width="2"/>'
+        b += txt(x + 50, 268, lab, 17, "#FFFFFF", "middle", 600) + txt(x + 50, 290, PAL[k], 14, "#9FB4CC", "middle", 500)
+    # B – kľúčové slová
+    b += head(X, 340, "KĽÚČOVÉ SLOVÁ")
+    words = ["priateľský", "vesmírny", "hravý", "lesklý", "čitateľný", "optimistický", "technologický", "bezpečný"]
+    x, y = X, 356
+    for w_ in words:
+        ww = 30 + len(w_) * 13.5
+        if x + ww > 1880:
+            x, y = X, y + 56
+        b += f'<rect x="{x}" y="{y}" width="{ww:.0f}" height="44" rx="22" fill="#14304F" stroke="{PAL["cyan"]}" stroke-width="2"/>'
+        b += txt(x + ww / 2, y + 30, w_, 20, "#FFFFFF", "middle", 600)
+        x += ww + 14
+    # B – postava a materiál
+    b += nine("ui/panels/panel.png", X, 480, 500, 320, 24, 128, 128) + head(X + 22, 516, "POSTAVA A MATERIÁL")
+    b += img("sprites/robot/robot_portrait.png", X + 10, 530, 260, 260)
+    for i, f in enumerate(("robot_face_happy", "robot_face_think", "robot_face_hurt")):
+        b += img(f"sprites/robot/faces/{f}.png", X + 290, 540 + i * 82, 76, 76)
+    for i, f in enumerate(("fx_success", "fx_crystal", "fx_portal")):
+        b += img(f"effects/{f}.png", X + 380, 540 + i * 82, 80, 80)
+    # B – tvarový jazyk
+    X2 = 1380
+    b += nine("ui/panels/panel.png", X2, 480, 500, 320, 24, 128, 128) + head(X2 + 22, 516, "TVAROVÝ JAZYK")
+    b += img("ui/buttons/button_green_normal.png", X2 + 24, 540, 210, 70) + img("ui/buttons/button_square_blue_normal.png", X2 + 260, 534, 84, 84)
+    b += img("sprites/planets/planet_01_plus.png", X2 + 360, 530, 110, 110)
+    b += img("sprites/items/item_crystal_energy.png", X2 + 24, 640, 90, 90) + img("sprites/items/item_star.png", X2 + 120, 640, 90, 90)
+    b += img("sprites/obstacles/obstacle_L_000.png", X2 + 216, 640, 90, 90) + img("sprites/items/item_heart.png", X2 + 312, 640, 90, 90)
+    b += txt(X2 + 22, 778, "oblé rohy · tmavý obrys · lesklý odlesk · jemná žiara", 18, "#C9D8EA", "start", 500)
+    # B – typografia
+    b += nine("ui/panels/panel.png", X, 820, 500, 230, 24, 128, 128) + head(X + 22, 856, "TYPOGRAFIA")
+    b += txt(X + 22, 906, "Nadpisy a tlačidlá: Rajdhani Bold", 26, "#FFFFFF", "start", 800)
+    b += txt(X + 22, 942, "Texty a príklady: Inter", 22, "#C9D8EA", "start", 500)
+    b += txt(X + 22, 1004, "−7 + 4 = −3", 44, PAL["yellow"], "start", 800)
+    b += txt(X + 300, 1004, "ukážka: náhradný font", 15, "#9FB4CC", "start", 500)
+    # B – áno / nie
+    b += nine("ui/panels/panel.png", X2, 820, 500, 230, 24, 128, 128) + head(X2 + 22, 856, "ÁNO  /  NIE")
+    yes = ("veľké tvary", "farba = význam", "znamienko pri čísle")
+    no = ("realistické textúry", "ostré, hrozivé tvary", "text cez os")
+    for i, t in enumerate(yes):
+        b += img("ui/icons/icon_check.png", X2 + 22, 876 + i * 54, 34, 34) + txt(X2 + 64, 902 + i * 54, t, 18, "#FFFFFF", "start", 600)
+    for i, t in enumerate(no):
+        b += img("ui/icons/icon_close.png", X2 + 262, 876 + i * 54, 30, 30) + txt(X2 + 300, 902 + i * 54, t, 18, "#FFFFFF", "start", 600)
+    emit("reference/moodboard.png", W, H, b)
+
+
+def gen_v3_overview():
+    """Prehľad nových assetov verzie 3 (pre ADD)."""
+    items = [
+        ("sprites/robot/faces/robot_face_neutral.png", 96, 96, "tvár neutral"), ("sprites/robot/faces/robot_face_happy.png", 96, 96, "happy"),
+        ("sprites/robot/faces/robot_face_sad.png", 96, 96, "sad"), ("sprites/robot/faces/robot_face_hurt.png", 96, 96, "hurt"),
+        ("sprites/robot/faces/robot_face_think.png", 96, 96, "think"), ("sprites/robot/faces/robot_face_wow.png", 96, 96, "wow"),
+        ("ui/settings/toggle_on.png", 128, 64, "toggle_on"), ("ui/settings/toggle_off.png", 128, 64, "toggle_off"),
+        ("ui/settings/toggle_hc_on.png", 128, 64, "toggle_hc_on"), ("ui/cursor/cursor_arrow.png", 64, 64, "cursor_arrow"),
+        ("ui/cursor/cursor_hand.png", 64, 64, "cursor_hand"), ("ui/numberline/focus_ring.png", 80, 80, "focus_ring"),
+        ("ui/panels/feedback_correct.png", 200, 56, "feedback_correct"), ("ui/panels/feedback_wrong.png", 200, 56, "feedback_wrong"),
+        ("ui/panels/feedback_hint.png", 200, 56, "feedback_hint"), ("ui/buttons/button_hc_normal.png", 160, 54, "button_hc_normal"),
+        ("ui/results/result_stars_3.png", 210, 88, "result_stars_3"), ("ui/results/result_stars_1.png", 210, 88, "result_stars_1"),
+        ("ui/results/ribbon_banner.png", 240, 56, "ribbon_banner"), ("ui/results/score_plate.png", 200, 60, "score_plate"),
+        ("effects/fx_confetti.png", 96, 96, "fx_confetti"), ("effects/fx_hint_pulse_sheet.png", 288, 48, "fx_hint_pulse_sheet"),
+        ("effects/fx_block_sheet.png", 288, 48, "fx_block_sheet"), ("sprites/robot/robot_think_sheet.png", 256, 64, "robot_think_sheet"),
+    ]
+    cols, cw, ch = 4, 300, 150
+    rows = (len(items) + cols - 1) // cols
+    W, H = cols * cw + 40, rows * ch + 40
+    b = f'<rect width="{W}" height="{H}" fill="{PAL["bg"]}"/>'
+    for i, (p, w, h, lab) in enumerate(items):
+        cx, cy = 20 + (i % cols) * cw, 20 + (i // cols) * ch
+        b += f'<rect x="{cx + 6}" y="{cy + 6}" width="{cw - 12}" height="{ch - 12}" rx="14" fill="#14304F" stroke="#2B6A9E" stroke-width="2"/>'
+        b += img(p, cx + (cw - w) / 2, cy + 18 + (96 - h) / 2, w, h)
+        b += txt(cx + cw / 2, cy + ch - 18, lab, 16, "#C9D8EA", "middle", 600)
+    emit("reference/overview_v3_new.png", W, H, b)
+
+
+# ---------------------------------------------------------------- Godot zdroje (.tres)
+def write_robot_frames():
+    """SpriteFrames pre AnimatedSprite2D – všetky animácie robota (vrátane think)."""
+    speed = {"idle": 5, "walk": 10, "jump": 8, "success": 8, "think": 5, "hurt": 8}
+    loop = {"idle": True, "walk": True, "jump": False, "success": True, "think": True, "hurt": False}
+    names = list(ROBOT_ANIMS.keys())
+    out = [f'[gd_resource type="SpriteFrames" format=3]\n']
+    for i, n in enumerate(names):
+        out.append(f'[ext_resource type="Texture2D" path="res://assets/sprites/robot/robot_{n}_sheet.png" id="{i + 1}_{n}"]')
+    out.append("")
+    for i, n in enumerate(names):
+        for f in range(len(ROBOT_ANIMS[n])):
+            out.append(f'[sub_resource type="AtlasTexture" id="Atlas_{n}_{f}"]\natlas = ExtResource("{i + 1}_{n}")\nregion = Rect2({f * 128}, 0, 128, 128)\n')
+    anims = []
+    for n in names:
+        frames = ", ".join('{\n"duration": 1.0,\n"texture": SubResource("Atlas_%s_%d")\n}' % (n, f) for f in range(len(ROBOT_ANIMS[n])))
+        anims.append('{\n"frames": [%s],\n"loop": %s,\n"name": &"%s",\n"speed": %.1f\n}' % (frames, "true" if loop[n] else "false", n, speed[n]))
+    out.append("[resource]\nanimations = [" + ", ".join(anims) + "]\n")
+    with open(os.path.join(ROOT, "sprites/robot/robot_frames.tres"), "w", encoding="utf-8") as fh:
+        fh.write("\n".join(out))
+
+
+def write_effect_frames():
+    """SpriteFrames pre efekty (6 snímok, 14 FPS)."""
+    names = ["success", "error", "crystal", "stars", "portal", "confetti", "hint_pulse", "block"]
+    loops = {"portal", "hint_pulse"}
+    out = ['[gd_resource type="SpriteFrames" format=3]\n']
+    for i, n in enumerate(names):
+        out.append(f'[ext_resource type="Texture2D" path="res://assets/effects/fx_{n}_sheet.png" id="{i + 1}_{n}"]')
+    out.append("")
+    for i, n in enumerate(names):
+        for f in range(6):
+            out.append(f'[sub_resource type="AtlasTexture" id="Atlas_{n}_{f}"]\natlas = ExtResource("{i + 1}_{n}")\nregion = Rect2({f * 128}, 0, 128, 128)\n')
+    anims = []
+    for n in names:
+        frames = ", ".join('{\n"duration": 1.0,\n"texture": SubResource("Atlas_%s_%d")\n}' % (n, f) for f in range(6))
+        anims.append('{\n"frames": [%s],\n"loop": %s,\n"name": &"%s",\n"speed": 14.0\n}' % (frames, "true" if n in loops else "false", n))
+    out.append("[resource]\nanimations = [" + ", ".join(anims) + "]\n")
+    with open(os.path.join(ROOT, "effects/effects_frames.tres"), "w", encoding="utf-8") as fh:
+        fh.write("\n".join(out))
+
+
+def write_theme():
+    """Godot Theme – tlačidlá, panely, ukazovateľ a prepínače z asset packu."""
+    tex, subs, props = [], [], []
+
+    def t(path):
+        for i, p in enumerate(tex):
+            if p == path:
+                return f'ExtResource("t{i + 1}")'
+        tex.append(path)
+        return f'ExtResource("t{len(tex)}")'
+
+    def sb(id_, path, m, content=(24, 12, 24, 16), bottom=None):
+        lm = (m, m, m, bottom if bottom is not None else m)
+        subs.append(f'[sub_resource type="StyleBoxTexture" id="{id_}"]\n'
+                    f'content_margin_left = {content[0]}.0\ncontent_margin_top = {content[1]}.0\n'
+                    f'content_margin_right = {content[2]}.0\ncontent_margin_bottom = {content[3]}.0\n'
+                    f'texture = {t(path)}\ntexture_margin_left = {lm[0]}.0\ntexture_margin_top = {lm[1]}.0\n'
+                    f'texture_margin_right = {lm[2]}.0\ntexture_margin_bottom = {lm[3]}.0\n')
+        return f'SubResource("{id_}")'
+
+    for st in ("normal", "hover", "pressed", "disabled"):
+        props.append(f'Button/styles/{st} = ' + sb(f"btn_{st}", f"ui/buttons/button_blue_{st}.png", 20, bottom=24))
+    props.append('Button/styles/focus = ' + sb("btn_focus", "ui/panels/panel_highlight.png", 24))
+    props += ['Button/colors/font_color = Color(1, 1, 1, 1)', 'Button/colors/font_hover_color = Color(1, 1, 1, 1)',
+              'Button/colors/font_pressed_color = Color(0.86, 0.93, 1, 1)', 'Button/colors/font_disabled_color = Color(0.62, 0.68, 0.75, 1)',
+              'Button/font_sizes/font_size = 22']
+    for var, col in (("PrimaryButton", "green"), ("DangerButton", "red"), ("HintButton", "orange"), ("SecondaryButton", "dark")):
+        props.append(f'{var}/base_type = &"Button"')
+        for st in ("normal", "hover", "pressed", "disabled"):
+            src = f"ui/buttons/button_{col}_{st}.png"
+            if not os.path.exists(os.path.join(ROOT, src)):
+                src = f"ui/buttons/button_{col}_normal.png" if st != "disabled" else "ui/buttons/button_blue_disabled.png"
+            props.append(f'{var}/styles/{st} = ' + sb(f"{var}_{st}", src, 20, bottom=24))
+    props.append('AnswerButton/base_type = &"Button"')
+    props.append('AnswerButton/font_sizes/font_size = 36')
+    for st in ("normal", "hover", "pressed"):
+        props.append(f'AnswerButton/styles/{st} = ' + sb(f"ans_{st}", f"ui/buttons/button_square_blue_{st}.png", 20, (12, 8, 12, 14), 24))
+    props.append('AnswerButton/styles/disabled = ' + sb("ans_disabled", "ui/buttons/button_square_red_normal.png", 20, (12, 8, 12, 14), 24))
+    props.append('Panel/styles/panel = ' + sb("panel", "ui/panels/panel.png", 24))
+    props.append('PanelContainer/styles/panel = ' + sb("panel_c", "ui/panels/panel.png", 24, (24, 20, 24, 20)))
+    props.append('HeaderPanel/base_type = &"PanelContainer"')
+    props.append('HeaderPanel/styles/panel = ' + sb("panel_h", "ui/panels/panel_header.png", 24, (24, 52, 24, 20)))
+    props.append('ProgressBar/styles/background = ' + sb("bar_bg", "ui/hud/bar_frame.png", 14, (4, 4, 4, 4)))
+    props.append('ProgressBar/styles/fill = ' + sb("bar_fill", "ui/hud/bar_fill_green.png", 12, (0, 0, 0, 0)))
+    props.append('ProgressBar/font_sizes/font_size = 1')
+    props += [f'CheckButton/icons/checked = {t("ui/settings/toggle_on.png")}', f'CheckButton/icons/unchecked = {t("ui/settings/toggle_off.png")}',
+              'CheckButton/colors/font_color = Color(1, 1, 1, 1)', 'CheckButton/font_sizes/font_size = 22']
+    props += ['Label/colors/font_color = Color(1, 1, 1, 1)', 'Label/font_sizes/font_size = 20']
+    head = ['[gd_resource type="Theme" format=3]\n']
+    head += [f'[ext_resource type="Texture2D" path="res://assets/{p}" id="t{i + 1}"]' for i, p in enumerate(tex)]
+    text = "\n".join(head) + "\n\n" + "\n".join(subs) + "\n[resource]\n" + "\n".join(props) + "\n"
+    os.makedirs(os.path.join(ROOT, "ui/theme"), exist_ok=True)
+    with open(os.path.join(ROOT, "ui/theme/game_theme.tres"), "w", encoding="utf-8") as fh:
+        fh.write(text)
+
+
 # ====================================================================== RENDER
 def render(jobs):
     if not os.path.exists(INKSCAPE):
@@ -1046,12 +1568,19 @@ def main():
     open(os.path.join(ROOT, "_source", ".gdignore"), "w").close()
     gen_robot(); gen_obstacles(); gen_items(); gen_ui(); gen_icons(); gen_numberline()
     gen_effects(); gen_planets(); gen_backgrounds(); gen_logo()
+    gen_v3_robot(); gen_v3_ui(); gen_v3_effects()          # v3 – doplnkové assety
     base_jobs = list(JOBS)
     render(base_jobs)
     JOBS.clear()
     gen_mockups()           # mockupy skladajú už vyrenderované PNG
+    gen_v3_compositions()   # v3 – karty návodu, splash, nové mockupy
+    comp1 = list(JOBS)
+    render(comp1)
+    JOBS.clear()
+    gen_moodboard(); gen_v3_overview()   # používajú karty a mockupy z predchádzajúceho kroku
     render(JOBS)
-    print(f"Hotovo: {len(base_jobs)} assetov + {len(JOBS)} mockupy.")
+    write_robot_frames(); write_effect_frames(); write_theme()
+    print(f"Hotovo: {len(base_jobs)} assetov + {len(comp1) + len(JOBS)} kompozícií + 3 súbory .tres.")
 
 
 if __name__ == "__main__":
