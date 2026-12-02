@@ -43,7 +43,8 @@ assets/
 - Snímka 128×128 px, chodidlá na y ≈ 121 → pre `AnimatedSprite2D` nastav `offset = Vector2(0, -57)`
   (alebo `centered = false` a `position.y -= 121`), aby robot stál na osi.
 - Pri pohybe doľava stačí `flip_h = true`.
-- `robot_frames.tres` = hotový `SpriteFrames` so všetkými animáciami (overené v Godot 4.5).
+- `robot_frames_individual.tres` = `SpriteFrames` zo samostatných snímok v `frames/` – **toto používa hra** (`scenes/Robot.tscn`). Novú snímku stačí pridať do `frames/` a do tohto súboru.
+- `robot_frames.tres` = pôvodný `SpriteFrames` zo sprite sheetov (overené v Godot 4.5), v hre sa nepoužíva.
 - `robot_portrait.png` (512 px, ukazuje prstom) – hlavné menu; `robot_idle_large.png` – výsledková obrazovka.
 
 ## UI – 9-slice okraje (`NinePatchRect` / `StyleBoxTexture`)

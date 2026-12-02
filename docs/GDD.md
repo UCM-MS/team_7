@@ -65,19 +65,19 @@ Each planet has five fixed tasks. Exact starting values and movement deltas are 
 ## 8. Interface and UX
 
 - Main menu: start game, level selection, settings, and instructions.
-- Level selection: ten cards show topic, lock state, completion status, and the best score achieved on the planet.
-- Gameplay: planet story, objective, number line, current expression, four answer buttons, hearts, score, and task progress.
+- Level selection: ten cards with planet image, topic, lock state, best star rating, and best score.
+- Gameplay: planet background, story, objective, number line with start marker, goal flag and movement arc, animated RX-7, current expression, four answer buttons, hearts, score, and task progress.
 - Completion screen: stars, level score, next planet, level selection, and main menu.
 - Settings: sound effects, reduced-motion preference, high-contrast text, and reset progress.
 - Input: mouse click, touchscreen tap, and keyboard shortcuts (`1`–`4` answer, `Enter` start/next planet, `Esc` menu).
 
 ## 9. Visual direction
 
-Use a deep-space navy background, cyan outlines, blue panels, bright green correct states, yellow navigation markers, and red obstacle feedback. RX-7 is a friendly white-and-cyan robot. The uploaded reference image informs the palette, planet progression, HUD, and robot theme. The prototype uses procedural vector-like drawing to avoid external dependencies.
+Use a deep-space navy background, cyan outlines, blue panels, bright green correct states, yellow navigation markers, and red obstacle feedback. RX-7 is a friendly white-and-cyan robot. The uploaded reference image informs the palette, planet progression, HUD, and robot theme. The game uses the team's own asset pack (`assets/`, see `assets/README_ASSETS.md`): planet backgrounds, 9-slice panels and buttons, HUD icons, number-line elements, and RX-7 sprite animations (idle, walk, jump, success, hurt) from `assets/sprites/robot/frames/`.
 
 ## 10. Audio direction
 
-Short synthesized tones provide click/correct/error feedback. The sound toggle disables these tones. There is no background music in this version.
+Short synthesized tones provide click/correct/error feedback. The sound toggle disables these tones. Optional background music (`audio/background_music.*`) loops during play, pauses in the main menu, and has its own toggle.
 
 ## 11. Persistence and replayability
 

@@ -10,7 +10,7 @@ A 2D educational mathematics game made with **Godot 4.7**. The player guides rob
 4. Open the project and press **F6** (run current scene) or **F5** (run project).
 5. The main scene is `scenes/Main.tscn`.
 
-The project uses only built-in Godot nodes and GDScript; no external asset packs or plugins are required. The supplied concept image is kept in `assets/reference/` for design reference. The robot and interface in the playable build are drawn procedurally by GDScript, so the project remains self-contained.
+The project uses only built-in Godot nodes and GDScript; no plugins are required. All graphics come from the team's own asset pack in `assets/` (see `assets/README_ASSETS.md`): RX-7 is an `AnimatedSprite2D` built from the frames in `assets/sprites/robot/frames/`, and panels, buttons, HUD, number line, planets and backgrounds use the textures from `assets/ui`, `assets/sprites` and `assets/backgrounds`.
 
 ## Game loop
 
@@ -37,34 +37,51 @@ Shortcuts use physical key positions, so they work on Slovak (QWERTZ) layouts wi
 ## Project structure
 
 ```text
-Roboticka_ciselna_misia/
+team_7/
 ├── project.godot
 ├── scenes/
-│   └── Main.tscn
+│   ├── Main.tscn              root Control (Game.gd) + Audio + Robot
+│   └── Robot.tscn             RX-7: Node2D + AnimatedSprite2D
 ├── scripts/
-│   ├── Game.gd
-│   └── LevelData.gd
-├── docs/
-│   ├── GDD.md
-│   ├── ADD.md
-│   └── TDD.md
-└── assets/reference/
-    └── Robot_mission_reference.png
+│   ├── Game.gd                controller: screens, input, actions
+│   ├── core/
+│   │   ├── LevelData.gd       planets, tasks, answer choices
+│   │   └── GameState.gd       progress, settings, rules, save/load
+│   ├── audio/AudioManager.gd  UI tones + background music
+│   ├── robot/Robot.gd         robot animations (walk, jump, hurt …)
+│   └── ui/
+│       ├── UiTheme.gd         colors, fonts, textures, 9-slice styles
+│       ├── UiPainter.gd       drawing helpers + clickable buttons
+│       └── screens/           Menu, LevelSelect, Game, Settings, Help, Complete
+├── tests/smoke_test.gd        automated walkthrough of the game
+├── assets/                    sprites, UI, backgrounds, effects (README_ASSETS.md)
+├── audio/                     optional background music
+└── docs/                      GDD.md, ADD.md, TDD.md
 ```
 
 ## Important implementation notes
 
-- `Game.gd` owns the screen flow, drawing, click/touch handling, scoring, lives, feedback, audio beeps, settings, and save/load.
-- `LevelData.gd` is the single source of truth for the ten planet scenarios and their five deterministic tasks.
+- `Game.gd` only coordinates: it owns the active screen, routes input to `handle_action()`, applies answers through `GameState` and tells the robot what to animate. Each screen draws itself in `scripts/ui/screens/`.
+- `GameState.gd` holds all rules (scoring, lives, stars, unlocking) and the save file; it has no nodes, so it is easy to test.
+- `LevelData.gd` is the single source of truth for the ten planet scenarios, their five deterministic tasks, and which planet/background image each one uses (`art`).
+- RX-7 walks to the chosen answer, hops and celebrates on a correct answer and plays the hurt animation with a knock-back on a wrong one. While it moves, answers are blocked. *Obmedziť animácie* makes all moves instant.
 - The number-line range is −10 to +10. All integer-level results remain in this range. The decimal planet uses half-unit values while keeping the same visual scale.
 - Sound effects are short synthesized tones; no external audio files are needed.
-- The settings include sound effects, reduced-motion preference, high-contrast text, and a progress reset.
-- The level-selection cards show the best score achieved on each completed planet.
+- The settings include sound effects, background music, reduced motion, high contrast, and a progress reset.
+- The level-selection cards show the planet image, the best star rating and the best score achieved on each completed planet.
 - Touch input: Godot emulates a mouse click from every touch by default. `_input()` ignores these emulated clicks (`InputEvent.DEVICE_ID_EMULATION`) so one tap triggers exactly one action.
+
+## Automated test
+
+```powershell
+& "C:\dev_app\gic\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --path . -s res://tests/smoke_test.gd
+```
+
+Plays through the game with a separate save file and prints `SMOKE TEST: 31 checks, 0 failed`. Details in `docs/TDD.md`, section 12.
 
 ## Current scope
 
-This is a complete playable coursework prototype with ten levels and a repeatable core loop. The art is deliberately procedural rather than a pixel-perfect recreation of the reference image. The game currently uses a fixed 1280×720 design canvas and Slovak interface text. It is suitable for extension with imported sprite sheets, richer animations, a pause overlay, additional accessibility options, and teacher/assessment modes.
+This is a complete playable coursework prototype with ten levels and a repeatable core loop. The game uses a fixed 1280×720 design canvas and Slovak interface text. Not used yet from the asset pack: effects (`assets/effects/`), the level-map layout from `assets/reference/mockup_levels.png`, and the Rajdhani/Inter fonts. Further extensions: a pause overlay, additional accessibility options, and teacher/assessment modes.
 
 
 ## Background music (new)
